@@ -2,7 +2,7 @@ name: Genesys Android build and validation
 on:
   push:
     branches: [main]
-    paths: ['genesys-build.zip', '.github/workflows/android.yml']
+    paths: ['genesys-build.zip', '.github/workflows/android.yml', 'ci/fonts/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,12 @@ jobs:
           test -f source/android/app/build.gradle
           test -f source/ui/index.html
           test -f source/original/Ultra-Motion.html
+      - name: Bundle verified offline font
+        run: |
+          test "$(git hash-object ci/fonts/Outfit.ttf)" = 466d6245f9582df39bf73da91a8b3c938fd061cd
+          test "$(git hash-object ci/fonts/OFL.txt)" = 723cd447edee83ed3bb07c3343f478d352aa7440
+          install -Dm644 ci/fonts/Outfit.ttf source/ui/fonts/Outfit.ttf
+          install -Dm644 ci/fonts/OFL.txt source/ui/fonts/OFL.txt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
