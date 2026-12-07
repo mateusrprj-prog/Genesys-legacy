@@ -2,7 +2,7 @@ name: Genesys Android build and validation
 on:
   push:
     branches: [main]
-    paths: ['genesys-build.zip', '.github/workflows/android.yml', 'ci/fonts/**', 'ci/apply-v6.py', 'ci/apply-v7.py']
+    paths: ['genesys-build.zip', '.github/workflows/android.yml', 'ci/fonts/**', 'ci/apply-v6.py', 'ci/apply-v7.py', 'ci/apply-v8.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,11 +29,15 @@ jobs:
       - name: Apply Genesys V7 UI overlay
         run: |
           python3 ci/apply-v7.py source
-          (cd source && zip -qr ../genesys-build-v7.zip .)
+      - name: Apply Genesys V8 UI overlay
+        run: |
+          python3 ci/apply-v8.py source
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v8.zip .)
       - uses: actions/upload-artifact@v4
         with:
-          name: Genesys-V7-source
-          path: genesys-build-v7.zip
+          name: Genesys-V8-source
+          path: genesys-build-v8.zip
           if-no-files-found: error
       - name: Bundle verified offline font
         run: |
