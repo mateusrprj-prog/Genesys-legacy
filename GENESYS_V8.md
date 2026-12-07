@@ -50,3 +50,11 @@ retorno é um detector que só reage com 2 dedos (como o do original). Ainda
 faltam, como pendências de motor: camada de Luz, Legendas e as opções de
 qualidade do painel lateral do original (Um quarto, Proxy, Desfoque
 completo, Pré-renderizar).
+
+Correção (07/12/2026): o primeiro build da V8 falhou em
+`:app:compileDebugKotlin` com um único erro — `Modifier.align` na linha do
+botão + da timeline não podia ser chamado dentro da Column rolável das
+trilhas. O botão foi movido para ser filho direto do Box da área da
+timeline (mesma posição visual, canto inferior direito), onde o `align`
+vale. Cadeia V6→V7→V8 retestada localmente a partir da base fresca depois
+da correção, exit 0 nos três, chaves/parênteses balanceados.

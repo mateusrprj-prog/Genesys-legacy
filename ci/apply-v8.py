@@ -188,8 +188,8 @@ s=rep(s,'''                    layers.asReversed().forEach{l->
                         }
                     }
                 }
-                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp).size(56.dp).clip(CircleShape).background(Am.Accent).clickable(enabled=enabled,onClick=onAdd),contentAlignment=Alignment.Center){Icon(ChromeIcons.Plus,"Adicionar camada",Modifier.size(26.dp),tint=Color.White)}
             }
+            Box(Modifier.align(Alignment.BottomEnd).padding(16.dp).size(56.dp).clip(CircleShape).background(Am.Accent).clickable(enabled=enabled,onClick=onAdd),contentAlignment=Alignment.Center){Icon(ChromeIcons.Plus,"Adicionar camada",Modifier.size(26.dp),tint=Color.White)}
         }
     }
 }
