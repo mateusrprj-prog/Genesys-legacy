@@ -10,7 +10,9 @@ o renome trivial do §7.5 ("Meus efeitos" → "Aplicados nesta camada"). Aprovad
 WIZE em 07/12/2026 ~19:07. **V13 original subida em 07/12/2026 ~19:30**
 (`ci/apply-v13.py` + este doc, commit `90e10e6`; `android.yml` pelo navegador,
 commit `834b87f`) — **mas o build falhou** (run 47935236261, ver "Correção do build"
-abaixo). **A correção NÃO foi subida** — aguardando aprovação do WIZE para subir
+abaixo). **Correção nº 1 subida em 07/12/2026 ~20:09** (commit `a87c897`) — o build
+falhou de novo (run 47941466271, ver "Correção do build nº 2" abaixo), com 1 erro
+novo. **A correção nº 2 NÃO foi subida** — aguardando aprovação do WIZE para subir
 `ci/apply-v13.py` corrigido + este doc atualizado (mesmo caminho, novo commit);
 `android.yml` **não muda** (o workflow já está certo).
 
@@ -54,6 +56,53 @@ e verificou só por leitura rigorosa (âncoras conferidas linha a linha contra o
 arquivo pós-V12; balanço de chaves/parênteses traçado na régua reescrita e no
 wrapper; sintaxe Python do script conferida com `compile()`). A compilação Kotlin
 de verdade só acontece no GitHub Actions após o upload.
+
+## Correção do build nº 2 (07/12/2026)
+
+**O que aconteceu:** o build da correção nº 1 falhou na run 47941466271 (nº 32, head
+`a87c897`), mesmo passo 23, mesma task `:app:compileDebugKotlin` — mas com **apenas
+1 erro, novo**: nenhum dos 10 erros anteriores reapareceu, então a correção nº 1
+funcionou. O erro é `NativeWorkspace.kt:973:148 Unresolved reference 'toPx'`.
+
+**Causa-raiz:** o lift do clipe da timeline (X2 — ao pegar o clipe ele cresce 1.02×
+e ganha sombra) chama `8.dp.toPx()` num argumento de `Modifier` (`.graphicsLayer(…
+shadowElevation=if(lifting)8.dp.toPx() else 0f)`), fora de qualquer escopo Density —
+`Dp.toPx()` exige receptor Density, daí "Unresolved reference". É código da V13
+original, que estava **escondido atrás dos erros de sintaxe da linha 555** na run
+nº 31: com a sintaxe quebrada, o compilador nem chegava a analisar esse trecho. A
+correção nº 1 não tocou essa linha (o diff cadeia × work/ antigo mostrou só as 4
+regiões corrigidas). (O caminho do log diz `java/com/genesys/app/`, mas esse arquivo
+não existe — há um só `NativeWorkspace.kt`, em
+`android/app/src/main/kotlin/app/genesys/migration/`.)
+
+**A correção (só `apply-v13.py` + este doc; escopo e comportamento inalterados):**
+`shadowElevation=if(lifting)8.dp.toPx() else 0f` virou
+`shadowElevation=if(lifting)with(LocalDensity.current){8.dp.toPx()} else 0f` — a
+forma inline, com uma única mudança dentro do `rep` que já existia. O `with(…)` é
+o mesmo padrão já usado no arquivo (linhas 549, 687–689, 947), e o
+`import androidx.compose.ui.platform.LocalDensity` já estava lá (linha 39). A
+alternativa (içar `val liftShadow=…` perto do estado `lifting`) exigiria um segundo
+`rep` e um novo estado para um valor usado uma única vez — mais âncoras, mais
+risco, nenhum benefício. O lift continua igual: scale 1.02 + sombra de 8.dp ao
+pegar o clipe, 0f ao soltar.
+
+**Auditoria de todos os `toPx` do arquivo gerado:** conferido cada ocorrência por
+leitura — todas as demais estão em escopo Density válido: `drawBehind`/`Canvas`
+(DrawScope: 216, 248, 603–606, 623, 669, 673–678, 714–740, 835, 837, 864, 899, 957,
+976, 984) ou `with(LocalDensity.current)` / `with(density)` (549, 687–689, 947;
+`density` é `LocalDensity.current`, linha 921). O compilador confirma: com a
+sintaxe corrigida, ele analisou o arquivo inteiro e reportou só esse 1 erro
+("1 error and 3 warnings" — os warnings são Node.js 20 depreciado, falta de
+relatório de teste e setup-java v4 depreciado).
+
+**Efeito no arquivo gerado:** nenhuma mudança de linha — a correção é na mesma
+linha 973, só mais comprida. `NativeWorkspace.kt` continua com **1041 linhas**
+(o "→1042" da correção nº 1 estava errado: a verificação por execução da correção
+nº 1 confirmou 1006+35=1041). `genesys-native-api.js` não muda. Guardas do script
+intactos. **Verificação por execução feita pelo coordenador** (cadeia completa a
+partir de base fresca, `prepare_assets.py`, `node --check`, guardas, marcadores,
+segunda cadeia reproduzindo o work/ byte a byte — ver TEST_LOG): passou em tudo.
+A compilação Kotlin de verdade só acontece no GitHub Actions após o upload.
 
 ## O que mudou por item
 
@@ -163,7 +212,7 @@ de verdade só acontece no GitHub Actions após o upload.
   + 2 comentários). As 3 artes do WIZE continuam (`ui/fxuser/`, ciclo `(p%3)+1`).
 
 ## Arquivos tocados
-- `android/app/src/main/kotlin/app/genesys/migration/NativeWorkspace.kt` (+79 linhas na V13 original: 928→1007; **+35 na correção do build: →1042**, a confirmar na verificação por execução)
+- `android/app/src/main/kotlin/app/genesys/migration/NativeWorkspace.kt` (+79 linhas na V13 original: 928→1007; **+35 na correção nº 1 do build: →1041** (confirmado por execução; o "1042" do doc estava errado); **correção nº 2: +0 linhas** — só a linha 973 ficou mais comprida)
 - `ui/genesys-native-api.js` (+1 linha: 93→94)
   - snapshot com `canUndo`/`canRedo`; `validateSettings` aceita 180/270/540p;
     `effects.params` devolve `def`; `exportNative` devolve `{format, name, size, duration}`;
@@ -195,17 +244,20 @@ de verdade só acontece no GitHub Actions após o upload.
    (X7) e **navegação falsa na Home** (H1/H2) são Fase 2 — fora de escopo, como
    aprovado.
 
-## Upload da correção (quando o WIZE aprovar)
-1. Subir `ci/apply-v13.py` **corrigido** + `GENESYS_V13.md` atualizado pelo conector
+## Upload da correção nº 2 (quando o WIZE aprovar)
+1. Subir `ci/apply-v13.py` **corrigido (nº 2)** + `GENESYS_V13.md` atualizado pelo conector
    (mesmo caminho `ci/apply-v13.py`, novo commit substituindo o arquivo — o
    workflow já aponta para ele, então o push dispara o build sozinho).
 2. `android.yml` **não muda** — o workflow já tem o passo V13 e o artefato
    `Genesys-V13-source`.
 3. Acompanhar o build até o APK no artefato `Genesys-Android-emulator-validated`.
 
-## Upload original (já feito, para registro)
+## Upload original e correção nº 1 (já feitos, para registro)
 1. `ci/apply-v13.py` + `GENESYS_V13.md` subiram pelo conector (commit `90e10e6`).
 2. `.github/workflows/android.yml` atualizado pelo navegador (commit `834b87f`) — só
    as 3 mudanças V13.
 3. O commit do workflow disparou o build (run 31), que **falhou** na compilação
    Kotlin — ver "Correção do build" acima.
+4. Correção nº 1 subiu pelo conector (commit `a87c897`, `ci/apply-v13.py` +
+   `GENESYS_V13.md`); o push disparou o build (run 32), que **falhou de novo** com
+   1 erro novo — ver "Correção do build nº 2" acima.
