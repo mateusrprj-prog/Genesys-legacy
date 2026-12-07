@@ -27,12 +27,7 @@ Só `NativeWorkspace.kt` e `genesys-native-api.js` mudaram; os comandos de
 motor são os mesmos de antes. A nova versão continua 0.16.0-native-preview
 (28) — a V8 é só UI + um método de preview ao vivo, não muda versão.
 
-Sobre girar aumentar o tamanho: verificado no código que não há acoplamento
-rotação→escala — o que se vê é perspectiva 3D (girar RX/RY deixa o cubo de
-frente e a projeção fica maior). Com o preview ao vivo, a relação
-ângulo↔tamanho aparente fica visível durante o gesto. Se, após a V8, ainda
-houver crescimento ao girar RZ (2D, sem perspectiva), aí é caso de
-investigar o `paint()` do motor — fora desta V8.
+O atraso do preview afetava todos os gestos de transformação, não só a rotação: girar, aumentar/diminuir o tamanho (escala), mover (posição), inclinar e opacidade só atualizavam ao soltar o dedo. A V8 corrige todos — cada gesto agora envia o valor ao motor durante o arraste (`layers.transformLive`), e o commit no fim do gesto continua existindo, com undo.
 
 Tudo da V6 foi preservado: pincel com cor e espessura, previewFit,
 EditorTimelineV6 como ponto de partida, painel "Tempo e organização",
