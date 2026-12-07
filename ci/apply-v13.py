@@ -75,7 +75,7 @@ s=rep(s,r'''@Composable private fun Tile(i:ImageVector,label:String,modifier:Mod
     val src=remember{MutableInteractionSource()}
     val pressed by src.collectIsPressedAsState()
     val press by animateFloatAsState(if(pressed&&enabled)0.94f else 1f,label="v13press")
-    Column(modifier.height(72.dp).clip(RoundedCornerShape(5.dp)).background(Am.Button).clickable(interactionSource=src,enabled=enabled,onClick=click).scale(press).alpha(if(enabled)1f else 0.4f).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(i,null,Modifier.size(24.dp),tint=Am.OnDark);Spacer(Modifier.height(4.dp));Text(label,fontSize=11.sp,lineHeight=12.sp,maxLines=2,textAlign=TextAlign.Center,color=Am.Caption)}
+    Column(modifier.height(72.dp).clip(RoundedCornerShape(5.dp)).background(Am.Button).clickable(interactionSource=src,indication=null,enabled=enabled,onClick=click).scale(press).alpha(if(enabled)1f else 0.4f).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(i,null,Modifier.size(24.dp),tint=Am.OnDark);Spacer(Modifier.height(4.dp));Text(label,fontSize=11.sp,lineHeight=12.sp,maxLines=2,textAlign=TextAlign.Center,color=Am.Caption)}
 }
 /** Nome ao segurar (V13, X1): long-press num ícone sem rótulo mostra o nome num Toast e vibra — o equivalente simples do HoldName do original. Só se aplica a ícones sem rótulo (transporte, topo, botão +); linhas de menu já têm texto. */
 @Composable private fun Modifier.v13HoldName(label:String):Modifier{
@@ -90,7 +90,14 @@ private fun fxFmtParam(v:Double,isInt:Boolean)=if(isInt)v.roundToInt().toString(
 /** Tamanho de arquivo legível (V13, X9): bytes → "340 KB" / "1,2 MB". */
 private fun v13Size(bytes:Long):String=if(bytes<=0)"tamanho desconhecido" else if(bytes<1024*1024)"${(bytes/1024.0).roundToInt()} KB" else java.lang.String.format(java.util.Locale.US,"%.1f MB",bytes/(1024.0*1024.0))
 /** Miniaturas de projeto (V13, X11): cache em memória (máx. 64) da decodificação feita em Dispatchers.Default. */
-private val v13ThumbCache=java.util.Collections.synchronizedMap(mutableMapOf<String,Pair<String,android.graphics.Bitmap>>())''')
+private val v13ThumbCache=java.util.Collections.synchronizedMap(mutableMapOf<String,Pair<String,android.graphics.Bitmap>>())
+/** Popover do preview (V13, X2/X7 — correção do build): o AnimatedVisibility NÃO pode ser chamado dentro do Box do preview, que está dentro de um Row — o compilador resolve para RowScope.AnimatedVisibility e falha ("cannot be called in this context with an implicit receiver"). Extraído para um @Composable próprio, sem RowScope no escopo, ele resolve para o AnimatedVisibility comum. Fade de 200ms e layout idênticos. */
+@Composable private fun PreviewMenuPopover(visible:Boolean,onDismiss:()->Unit,content:@Composable AnimatedVisibilityScope.()->Unit){
+    AnimatedVisibility(visible,enter=fadeIn(animationSpec=tween(200)),exit=fadeOut(animationSpec=tween(200))){
+        Box(Modifier.fillMaxSize().clickable{onDismiss()}){}
+        content()
+    }
+}''')
 # ---- V13-X6 - busca da Home: lupa 24dp com crossfade para X (nunca mais texto "Buscar") ----
 s=rep(s,r'''Bar(ChromeIcons.Gear,"Configurações"){homeDialog="settings"};TextButton(onClick={homeSearch=!homeSearch;if(!homeSearch)search=""}){Text("Buscar",fontSize=12.sp)}''',r'''Bar(ChromeIcons.Gear,"Configurações"){homeDialog="settings"};Box(Modifier.size(44.dp).clickable{homeSearch=!homeSearch;if(!homeSearch)search=""},contentAlignment=Alignment.Center){Crossfade(homeSearch,label="v13searchIcon"){if(it)Icon(ChromeIcons.Close,"Fechar busca",Modifier.size(24.dp),tint=Am.HomeInk) else MagnifierIcon(Am.HomeInk,Modifier.size(24.dp))}}''')
 # ---- V13-X2/X6 - campo de busca com Crossfade + autofocus ----
@@ -117,7 +124,7 @@ s=rep(s,r'''                        items(sorted,key={it.getString("id")}){p->va
                         v13Grouped.forEach{(date,group)->
                             item{Text(date,color=Am.HomeInk,fontSize=15.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=6.dp,bottom=2.dp))}
                             items(group,key={it.getString("id")}){p->val d=p.optDouble("dur",0.0).toInt();Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Am.Card).clickable(enabled=!busy){command("projects.open",args("id" to p.getString("id"))){pane=""}}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){''')
-s=rep(s,r'''                            Box(Modifier.size(92.dp,72.dp).clip(RoundedCornerShape(8.dp)).background(Am.HomePanel),contentAlignment=Alignment.Center){val thumb=remember(p.optString("thumbData")){runCatching{val b=Base64.decode(p.optString("thumbData").substringAfter(','),Base64.DEFAULT);BitmapFactory.decodeByteArray(b,0,b.size)?.asImageBitmap()}.getOrNull()};if(thumb!=null)Image(thumb,"Miniatura",Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(HomeIcons.ProjectsTabOff,null,Modifier.size(22.dp),tint=Am.HomeDim);''',r'''                            Box(Modifier.size(92.dp,72.dp).clip(RoundedCornerShape(8.dp)).drawBehind{val cell=12.dp.toPx();for(y in 0..ceil(size.height/cell).toInt())for(x in 0..ceil(size.width/cell).toInt())drawRect(if((x+y)%2==0)Color(0xFFD8D5CF) else Color.White,Offset(x*cell,y*cell),Size(cell,cell))},contentAlignment=Alignment.Center){val thumbData=p.optString("thumbData");val thumb by produceState<ImageBitmap?>(null,thumbData){val cached=v13ThumbCache[p.getString("id")];value=if(cached?.first==thumbData)cached.second?.asImageBitmap() else withContext(Dispatchers.Default){runCatching{val b=Base64.decode(thumbData.substringAfter(','),Base64.DEFAULT);BitmapFactory.decodeByteArray(b,0,b.size)?.asImageBitmap()}.getOrNull()?.also{if(it!=null)v13ThumbCache[p.getString("id")]=thumbData to it.asAndroidBitmap()}}};if(thumb!=null)Image(thumb,"Miniatura",Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(HomeIcons.ProjectsTabOff,null,Modifier.size(28.dp),tint=Am.HomeDim);''')
+s=rep(s,r'''                            Box(Modifier.size(92.dp,72.dp).clip(RoundedCornerShape(8.dp)).background(Am.HomePanel),contentAlignment=Alignment.Center){val thumb=remember(p.optString("thumbData")){runCatching{val b=Base64.decode(p.optString("thumbData").substringAfter(','),Base64.DEFAULT);BitmapFactory.decodeByteArray(b,0,b.size)?.asImageBitmap()}.getOrNull()};if(thumb!=null)Image(thumb,"Miniatura",Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(HomeIcons.ProjectsTabOff,null,Modifier.size(22.dp),tint=Am.HomeDim);''',r'''                            Box(Modifier.size(92.dp,72.dp).clip(RoundedCornerShape(8.dp)).drawBehind{val cell=12.dp.toPx();for(y in 0..ceil(size.height/cell).toInt())for(x in 0..ceil(size.width/cell).toInt())drawRect(if((x+y)%2==0)Color(0xFFD8D5CF) else Color.White,Offset(x*cell,y*cell),Size(cell,cell))},contentAlignment=Alignment.Center){val thumbData=p.optString("thumbData");val thumb by produceState<ImageBitmap?>(null,thumbData){val cached=v13ThumbCache[p.getString("id")];value=if(cached?.first==thumbData)cached.second?.asImageBitmap() else withContext(Dispatchers.Default){runCatching{val b=Base64.decode(thumbData.substringAfter(','),Base64.DEFAULT);BitmapFactory.decodeByteArray(b,0,b.size)?.asImageBitmap()}.getOrNull()?.also{if(it!=null)v13ThumbCache[p.getString("id")]=thumbData to it.asAndroidBitmap()}}};val t=thumb;if(t!=null)Image(t,"Miniatura",Modifier.fillMaxSize(),contentScale=ContentScale.Fit) else Icon(HomeIcons.ProjectsTabOff,null,Modifier.size(28.dp),tint=Am.HomeDim);''')
 s=rep(s,r'''                                Row{Fact(HomeIcons.Folder,p.optString("size","0KB"),Modifier.weight(1f));Fact(HomeIcons.FrameRate,"${p.optInt("fps")}fps",Modifier.weight(1f))}''',r'''                                Row{if(p.optString("size").isNotBlank()&&p.optString("size")!="0KB")Fact(HomeIcons.Folder,p.optString("size"),Modifier.weight(1f));Fact(HomeIcons.FrameRate,"${p.optInt("fps")}fps",Modifier.weight(1f))}''')
 s=rep(s,r'''                        }}
                     }
@@ -130,8 +137,9 @@ s=rep(s,r'''            Row(Modifier.fillMaxWidth().height(42.dp).background(Am.
 s=rep(s,r'''                    }else Text("Preview",color=Am.Caption)''',r'''                    }else Box(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)).background(Am.Panel),contentAlignment=Alignment.Center){Text("Carregando preview…",color=Am.Caption,fontSize=12.sp)}''')
 # ---- V13-X2/X7 - popover do preview com fade; "Tela cheia" vira tela cheia de verdade (diálogo) ----
 s=rep(s,r'''                if(previewMenu){
-                    Box(Modifier.fillMaxSize().clickable{previewMenu=false}){}''',r'''                AnimatedVisibility(previewMenu,enter=fadeIn(animationSpec=tween(200)),exit=fadeOut(animationSpec=tween(200))){
-                    Box(Modifier.fillMaxSize().clickable{previewMenu=false}){}''')
+                    Box(Modifier.fillMaxSize().clickable{previewMenu=false}){}
+                    Column(Modifier.align(Alignment.TopEnd).padding(10.dp).width(180.dp).clip(RoundedCornerShape(8.dp)).background(Am.Panel).padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){''',r'''                PreviewMenuPopover(previewMenu,{previewMenu=false}){
+                    Column(Modifier.align(Alignment.TopEnd).padding(10.dp).width(180.dp).clip(RoundedCornerShape(8.dp)).background(Am.Panel).padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){''')
 s=rep(s,r'''                        Row(Modifier.fillMaxWidth().clickable{previewFit=if(previewFit==1f).75f else 1f;previewMenu=false}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Icon(ChromeIcons.Fullscreen,"Tela cheia",Modifier.size(20.dp),tint=Am.OnDark);Spacer(Modifier.width(8.dp));Text("Tela cheia",fontSize=13.sp,color=Am.OnDark);Spacer(Modifier.weight(1f));Text("${(previewFit*100).roundToInt()}%",fontSize=12.sp,color=Am.Caption)}''',r'''                        Row(Modifier.fillMaxWidth().clickable{previewFullscreen=true;previewMenu=false}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Icon(ChromeIcons.Fullscreen,"Tela cheia",Modifier.size(20.dp),tint=Am.OnDark);Spacer(Modifier.width(8.dp));Text("Tela cheia",fontSize=13.sp,color=Am.OnDark)}''')
 # ---- V13-X2/X7 - navegador em tela cheia entra com slide+fade; selo "✓ aplicado" otimista ----
 s=rep(s,r'''            if(fxBrowser){FxBrowser(''',r'''            if(fxBrowser){AnimatedVisibility(true,enter=slideInHorizontally(initialOffsetX={it},animationSpec=tween(300))+fadeIn(animationSpec=tween(300))){FxBrowser(''')
@@ -225,8 +233,37 @@ s=rep(s,r'''    var dragStart by remember{mutableStateOf(0f)}
     val flingScope=rememberCoroutineScope()
     val haptics=LocalHapticFeedback.current''')
 s=rep(s,r'''                Text(label,Modifier.align(Alignment.Center).padding(horizontal=6.dp,vertical=2.dp),color=if(selected)Am.AccentGlow else Am.OnDark,fontSize=11.sp,lineHeight=12.sp,textAlign=TextAlign.Center,maxLines=2)''',r'''                Text(if(unit.isNotBlank())label+" ("+unit+")" else label,Modifier.align(Alignment.Center).padding(horizontal=6.dp,vertical=2.dp),color=if(selected)Am.AccentGlow else Am.OnDark,fontSize=11.sp,lineHeight=12.sp,textAlign=TextAlign.Center,maxLines=2)''')
-s=rep(s,r'''onDragStart={dragStart=draft;dragAcc=0f;onSelect()},onDragEnd={commit(norm(draft))},onDragCancel={},onHorizontalDrag={_,dx->dragAcc+=dx;''',r'''onDragStart={dragStart=draft;dragAcc=0f;lastDx=0f;onSelect()},onDragEnd={val v0=lastDx;flingScope.launch{var v=v0;while(abs(v)>0.6f){val nv=(draft+(-v/spacingPx)*tickStep).coerceIn(min.toFloat(),max.toFloat());if(nv!=draft){draft=nv;live(norm(nv))};v*=0.82f;delay(16)};commit(norm(draft))}},onDragCancel={},onHorizontalDrag={_,dx->lastDx=dx;dragAcc+=dx;''')
-s=rep(s,r'''if(nv!=draft){draft=nv;live(norm(nv))}})}){''',r'''if(nv!=draft){draft=nv;haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);live(norm(nv))}}}).pointerInput(label,def,busy){if(!busy)detectTapGestures(onDoubleTap={draft=def.toFloat().coerceIn(min.toFloat(),max.toFloat());live(norm(draft));commit(norm(draft))})}){''')
+# ---- V13-X8 (CORREÇÃO do build) - régua reescrita em várias linhas: o one-liner tinha um `}` a mais e faltava o `)` que fecha detectHorizontalDragGestures, e a contagem balanceada não detectou (o erro só apareceu no :app:compileDebugKotlin, 555:704). Comportamento idêntico: inércia no fim do gesto, tick háptico e duplo toque = padrão. ----
+s=rep(s,r'''            Box(Modifier.weight(1f).height(44.dp).pointerInput(label,min,max,tickStep,busy){if(!busy)detectHorizontalDragGestures(onDragStart={dragStart=draft;dragAcc=0f;onSelect()},onDragEnd={commit(norm(draft))},onDragCancel={},onHorizontalDrag={_,dx->dragAcc+=dx;val ticks=(-dragAcc/spacingPx).roundToInt();val nv=(dragStart+ticks*tickStep).coerceIn(min.toFloat(),max.toFloat());if(nv!=draft){draft=nv;live(norm(nv))}})}){''',r'''            Box(Modifier.weight(1f).height(44.dp)
+                .pointerInput(label,min,max,tickStep,busy){
+                    if(!busy)detectHorizontalDragGestures(
+                        onDragStart={dragStart=draft;dragAcc=0f;lastDx=0f;onSelect()},
+                        onDragEnd={
+                            val v0=lastDx
+                            flingScope.launch{
+                                var v=v0
+                                while(abs(v)>0.6f){
+                                    val nv=(draft+(-v/spacingPx)*tickStep).coerceIn(min.toFloat(),max.toFloat())
+                                    if(nv!=draft){draft=nv;live(norm(nv))}
+                                    v*=0.82f
+                                    delay(16)
+                                }
+                                commit(norm(draft))
+                            }
+                        },
+                        onDragCancel={},
+                        onHorizontalDrag={_,dx->
+                            lastDx=dx
+                            dragAcc+=dx
+                            val ticks=(-dragAcc/spacingPx).roundToInt()
+                            val nv=(dragStart+ticks*tickStep).coerceIn(min.toFloat(),max.toFloat())
+                            if(nv!=draft){draft=nv;haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove);live(norm(nv))}
+                        }
+                    )
+                }
+                .pointerInput(label,def,busy){
+                    if(!busy)detectTapGestures(onDoubleTap={draft=def.toFloat().coerceIn(min.toFloat(),max.toFloat());live(norm(draft));commit(norm(draft))})
+                }){''')
 s=rep(s,r'''            Box(Modifier.width(64.dp).height(44.dp).clip(RoundedCornerShape(6.dp)).background(Am.Field),contentAlignment=Alignment.Center){Text(num(norm(draft)),color=Am.OnDark,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1)}''',r'''            Box(Modifier.width(64.dp).height(44.dp).clip(RoundedCornerShape(6.dp)).background(Am.Field),contentAlignment=Alignment.Center){Text(fxFmtParam(norm(draft),isInt)+unit,color=Am.OnDark,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)}''')
 # ---- V13-X3/X10 - chip "9:16" nunca mais quebra; criação com 540p/270p/180p, FPS baixos e padrão 2160p/120fps ----
 s=rep(s,r'''Text(label,fontSize=11.sp,fontWeight=FontWeight.SemiBold,color=if(selected)OnCoral else Color.White)''',r'''Text(label,fontSize=11.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,color=if(selected)OnCoral else Color.White)''')

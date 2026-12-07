@@ -7,8 +7,53 @@ v11 → v12 (revisado) → apply-v13.py` (novo). ZIP base `genesys-build.zip`, h
 
 **Escopo:** somente a Fase 1 do plano `Genesys_V13_Polish.md` (§4.1, itens X1–X12) +
 o renome trivial do §7.5 ("Meus efeitos" → "Aplicados nesta camada"). Aprovado pelo
-WIZE em 07/12/2026 ~19:07. **Nada subido ao GitHub** — aguardando aprovação para subir
-`ci/apply-v13.py` + este doc pelo conector e `android.yml` pelo navegador.
+WIZE em 07/12/2026 ~19:07. **V13 original subida em 07/12/2026 ~19:30**
+(`ci/apply-v13.py` + este doc, commit `90e10e6`; `android.yml` pelo navegador,
+commit `834b87f`) — **mas o build falhou** (run 47935236261, ver "Correção do build"
+abaixo). **A correção NÃO foi subida** — aguardando aprovação do WIZE para subir
+`ci/apply-v13.py` corrigido + este doc atualizado (mesmo caminho, novo commit);
+`android.yml` **não muda** (o workflow já está certo).
+
+## Correção do build (07/12/2026)
+
+**O que aconteceu:** o build da V13 falhou na run 47935236261 (head `834b87f`),
+passo 23 "Compile app and instrumentation tests", task `:app:compileDebugKotlin` —
+**10 erros, todos em `NativeWorkspace.kt`**. Os overlays V6–V13 aplicaram sem erro;
+o problema era só código Kotlin gerado pela V13 que não compila. A contagem de
+chaves/parênteses da V13 original estava balanceada (1075/1075) — **balanceado não
+é o mesmo que correto**: uma chave no lugar errado ainda soma zero.
+
+**As 4 correções (só `apply-v13.py` + este doc; escopo X1–X12 inalterado):**
+1. **Miniatura do card de projeto (216:843)** — `val thumb by produceState` é
+   propriedade delegada e o Kotlin não faz smart cast dela: `if(thumb!=null)Image(thumb,…)`
+   virou `val t=thumb;if(t!=null)Image(t,…)` (X6).
+2. **Popover do preview (255:17, + cascata 256:21/257:21)** — o `AnimatedVisibility`
+   estava dentro do `Box` do preview, que está dentro de um `Row`: o compilador
+   resolve para `RowScope.AnimatedVisibility` e falha ("cannot be called in this
+   context with an implicit receiver"). Extraído para o `@Composable`
+   `PreviewMenuPopover(visible, onDismiss, content)` — sem `RowScope` no escopo,
+   resolve para o `AnimatedVisibility` comum. Fade de 200 ms e layout idênticos; o
+   scrim (fundo que fecha ao tocar) mudou para dentro do wrapper (X2/X7).
+3. **Clique do `Tile` (383:88)** — `.clickable(interactionSource=src,enabled=…,
+   onClick=…)` não casa com nenhum overload: o que recebe `interactionSource`
+   exige `indication` (sem default). Virou `indication=null` — o feedback de pressão
+   já é o scale animado, então não há ripple perdido (X1).
+4. **Régua de parâmetros (555:704–874)** — o one-liner tinha um `}` a mais e faltava
+   o `)` que fecha `detectHorizontalDragGestures`, deixando o `detectTapGestures`
+   do duplo toque fora do bloco `pointerInput` (fora de contexto suspend). A régua
+   foi **reescrita em várias linhas**, com o aninhamento visível. Comportamento
+   idêntico: inércia ao soltar, tick háptico, duplo toque = padrão (X8).
+
+**Efeito no arquivo gerado:** `NativeWorkspace.kt` ganha **+35 linhas** em relação à
+V13 original (régua 1→30 linhas; wrapper `PreviewMenuPopover` +7; call site do
+popover −1). `genesys-native-api.js` não muda. Guardas do script intactos (2ª
+execução falha; pré-V12 falha). **Verificação por execução** (cadeia completa,
+`prepare_assets.py`, `node --check`, guardas, marcadores) **fica com o pai** — o
+coordenador da correção foi bloqueado pelo check de risco de execução, como na V12,
+e verificou só por leitura rigorosa (âncoras conferidas linha a linha contra o
+arquivo pós-V12; balanço de chaves/parênteses traçado na régua reescrita e no
+wrapper; sintaxe Python do script conferida com `compile()`). A compilação Kotlin
+de verdade só acontece no GitHub Actions após o upload.
 
 ## O que mudou por item
 
@@ -118,7 +163,7 @@ WIZE em 07/12/2026 ~19:07. **Nada subido ao GitHub** — aguardando aprovação 
   + 2 comentários). As 3 artes do WIZE continuam (`ui/fxuser/`, ciclo `(p%3)+1`).
 
 ## Arquivos tocados
-- `android/app/src/main/kotlin/app/genesys/migration/NativeWorkspace.kt` (+79 linhas: 928→1007)
+- `android/app/src/main/kotlin/app/genesys/migration/NativeWorkspace.kt` (+79 linhas na V13 original: 928→1007; **+35 na correção do build: →1042**, a confirmar na verificação por execução)
 - `ui/genesys-native-api.js` (+1 linha: 93→94)
   - snapshot com `canUndo`/`canRedo`; `validateSettings` aceita 180/270/540p;
     `effects.params` devolve `def`; `exportNative` devolve `{format, name, size, duration}`;
@@ -150,8 +195,17 @@ WIZE em 07/12/2026 ~19:07. **Nada subido ao GitHub** — aguardando aprovação 
    (X7) e **navegação falsa na Home** (H1/H2) são Fase 2 — fora de escopo, como
    aprovado.
 
-## Upload (quando o WIZE aprovar)
-1. Subir `ci/apply-v13.py` + `GENESYS_V13.md` pelo conector (commit na main).
-2. Atualizar `.github/workflows/android.yml` pelo navegador — só as 3 mudanças V13.
-3. O commit do workflow dispara o build; acompanhar até o APK no artefato
-   `Genesys-Android-emulator-validated`.
+## Upload da correção (quando o WIZE aprovar)
+1. Subir `ci/apply-v13.py` **corrigido** + `GENESYS_V13.md` atualizado pelo conector
+   (mesmo caminho `ci/apply-v13.py`, novo commit substituindo o arquivo — o
+   workflow já aponta para ele, então o push dispara o build sozinho).
+2. `android.yml` **não muda** — o workflow já tem o passo V13 e o artefato
+   `Genesys-V13-source`.
+3. Acompanhar o build até o APK no artefato `Genesys-Android-emulator-validated`.
+
+## Upload original (já feito, para registro)
+1. `ci/apply-v13.py` + `GENESYS_V13.md` subiram pelo conector (commit `90e10e6`).
+2. `.github/workflows/android.yml` atualizado pelo navegador (commit `834b87f`) — só
+   as 3 mudanças V13.
+3. O commit do workflow disparou o build (run 31), que **falhou** na compilação
+   Kotlin — ver "Correção do build" acima.
