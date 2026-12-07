@@ -3,7 +3,6 @@ import sys
 root=Path(sys.argv[1])
 kt=root/"android/app/src/main/kotlin/app/genesys/migration/NativeWorkspace.kt"
 eh=root/"ui/engine-host.html"
-ih=root/"ui/index.html"
 br=root/"ui/genesys-bridge.js"
 def rep(s,a,b):
     assert s.count(a)==1, (a[:100],s.count(a))
@@ -113,7 +112,10 @@ s=rep(s,'''@Composable private fun RotationDial(angle:Double,modifier:Modifier,e
     }
 }''')
 kt.write_text(s)
-# ---- JS: projeção 3D no drawLayer (mesmo texto em engine-host.html e index.html) ----
+# ---- JS: projeção 3D no drawLayer (SÓ em engine-host.html — é o que o app carrega.
+# ui/index.html NÃO pode ser tocado: scripts/prepare_assets.py exige que ele seja
+# byte-idêntico a original/Ultra-Motion.html e o build falha com 'HTML original
+# changed' se ele mudar. A V9 original editava os dois; a correção remove o index.html.) ----
 def patch_html(path):
     h=path.read_text()
     assert "proj3" not in h, "V9 já aplicada em "+path.name
@@ -159,8 +161,11 @@ function drawLayer(c,l,tt,W,H,isSel){''')
     const dx=nx*W-b.x,dy=ny*H-b.y,co=Math.cos(-b.rot),si=Math.sin(-b.rot);
     const x=(dx*co-dy*si)/b.s,y=(dx*si+dy*co)/b.s;if(x>=b.b[0]&&x<=b.b[0]+b.b[2]&&y>=b.b[1]&&y<=b.b[1]+b.b[3])return l}return null}''')
     path.write_text(h)
+# CORREÇÃO (07/12/2026): só engine-host.html é corrigido. index.html NÃO é tocado:
+# scripts/prepare_assets.py compara ui/index.html com original/Ultra-Motion.html e
+# o build falha com 'HTML original changed' se ele mudar; e o app carrega
+# engine-host.html (MainActivity HOME), não o index.html.
 patch_html(eh)
-patch_html(ih)
 # ---- JS: caminho de efeitos GPU reescala os cantos projetados junto com o _bb ----
 b=br.read_text()
 assert "pts:a._bb.pts" not in b, "V9 já aplicada em genesys-bridge.js"
