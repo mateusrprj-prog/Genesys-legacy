@@ -59,16 +59,16 @@ jobs:
           name: Genesys-V10-source
           path: genesys-build-v10.zip
           if-no-files-found: error
-          - name: Apply Genesys V11 UI overlay
-          run: |
+      - name: Apply Genesys V11 UI overlay
+        run: |
           python3 ci/apply-v11.py source
           node --check source/ui/genesys-native-api.js
           (cd source && zip -qr ../genesys-build-v11.zip .)
-  - uses: actions/upload-artifact@v4
-  with:
-  name: Genesys-V11-source
-  path: genesys-build-v11.zip
-  if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V11-source
+          path: genesys-build-v11.zip
+          if-no-files-found: error
       - name: Bundle verified offline font
         run: |
           test "$(git hash-object ci/fonts/Outfit.ttf)" = 466d6245f9582df39bf73da91a8b3c938fd061cd
