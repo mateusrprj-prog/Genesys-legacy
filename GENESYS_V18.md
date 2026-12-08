@@ -35,6 +35,64 @@ e sobre a árvore pós-V17 verificada):
 
 Detalhes em `work/TEST_LOG.md`.
 
+## §0.1. Correção do build (08/12/2026) — DOIS erros de sintaxe Kotlin da V18
+
+**O build das V14–V20 falhou por causa desta versão.** Run nº 34
+(head `5311f3b4`, 08/12/2026 ~07:40 -03): task
+`:app:compileDebugKotlin` FAILED. A causa-raiz são **dois** erros de
+sintaxe no `NativeWorkspace.kt` gerado, **ambos introduzidos pela
+V18** (a V13 passou verde na run nº 33; V19 e V20 não tocaram nesses
+trechos — confirmado por diff dos snapshots pós-V17→V20). O resumo do
+log lido pelo navegador citou só o erro da linha 954; o segundo erro
+(linha 667) foi achado ao compilar o arquivo com o kotlinc **2.0.21**
+— a mesma versão do build (`build.gradle`: `org.jetbrains.kotlin.android
+version '2.0.21'`).
+
+**Defeito 1 — linha 954 (numeração pós-V20): falta `;` em
+`aeScriptReportText`.** O `else` da função terminava assim:
+
+```kotlin
+...b.append(": "+e.optString("message"));}b.append("\n")}
+```
+
+O `if(e!=null){...}` no meio da linha fecha com `}` e a próxima
+instrução (`b.append("\n")`) vem **na mesma linha sem `;`** — em
+Kotlin duas instruções na mesma linha precisam de `;` como separador.
+Sem ele, o parser trata o `if` como expressão e quebra: `'if' must
+have both main and 'else' branches when used as an expression`
+(954:100), `Unresolved reference 'b'` (954:217) e `Syntax error:
+Expecting an element` (954:218). **Correção:** um `;` inserido —
+`..."));} ;b.append("\n")}`.
+
+**Defeito 2 — linha 667 (numeração pós-V20): `;;` na junção V17/V18.**
+O fragmento `KT_V18_MENU` começava com `;` e era inserido logo após
+o botão "Relinkar mídia" da V17, cujo texto já terminava com `;` —
+o resultado era `...faltando)")}` + `;;` + `TextButton("Scripts do
+AE")`. Em Kotlin `;;` é erro de sintaxe: `Unexpected tokens (use
+';' to separate expressions on the same line)` (667:1081; o erro em
+667:1221 é cascata do mesmo `;;`). **Correção:** o `;` inicial do
+`KT_V18_MENU` foi removido — o `;` da âncora V17 já é o separador.
+
+**O que mudou:** só `apply-v18.py` (+ cópia byte-idêntica em
+`ci/apply-v18.py`) — exatamente 2 caracteres: 1 `;` removido no
+`KT_V18_MENU`, 1 `;` adicionado no `KT_V18_REPORTTEXT`. Nenhum outro
+overlay foi alterado; nenhum escopo mudou; `ui/index.html` intocado;
+`fxcat/` não reintroduzido. Os snapshots `work/` do Kotlin da V18,
+V19 e V20 foram regenerados (2 linhas cada) porque derivam da saída
+da V18 — os `apply-v19.py`/`apply-v20.py` não foram tocados.
+
+**Verificação (detalhes em `work/TEST_LOG.md` §6):** duas cadeias
+frescas (clone, HEAD `5311f3b4`, hash `009f326a`) V6→V20 com o V18
+corrigido — exit 0 nos 15 overlays; `node --check` OK nos 10 JS;
+`prepare_assets` exit 0; `index.html` byte-idêntico; guardas OK (2ª
+execução falha; árvore pré-V17 falha); `work/` reproduzido
+byte-idêntico nas duas cadeias; balanço Kotlin 0/0/0; e o arquivo
+gerado foi compilado com o kotlinc **2.0.21** (versão do build):
+**zero erros de sintaxe** — os únicos erros restantes são
+`unresolved reference` de classes Android/Compose, que só existem
+com o classpath do Gradle (o build real as tem). Nada subiu ao
+GitHub nesta correção; o upload é trabalho do chat principal.
+
 ## §1. Escopo
 
 1. **API do AE em JS (`ui/ae-script.js`, novo, 1570 linhas):** o

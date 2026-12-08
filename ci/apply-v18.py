@@ -1710,7 +1710,7 @@ KT_V18_EFFECTS_BUTTON = r"""
                         Button(onClick={run{val r=client.rpc("ae.listScripts") as JSONObject;aeScripts=r.optJSONArray("scripts");aeScriptOpen=true}},modifier=Modifier.fillMaxWidth().padding(top=8.dp),enabled=!busy,colors=ButtonDefaults.buttonColors(containerColor=Am.Button,contentColor=Am.OnDark)){Text("Scripts do AE",fontSize=12.sp)}"""
 
 
-KT_V18_MENU = r""";TextButton(onClick={dismiss();run{val r=client.rpc("ae.listScripts") as JSONObject;aeScripts=r.optJSONArray("scripts");aeScriptOpen=true}},enabled=ready&&!busy){Text("Scripts do AE")}"""
+KT_V18_MENU = r"""TextButton(onClick={dismiss();run{val r=client.rpc("ae.listScripts") as JSONObject;aeScripts=r.optJSONArray("scripts");aeScriptOpen=true}},enabled=ready&&!busy){Text("Scripts do AE")}"""
 
 
 KT_V18_DIALOGS = r"""
@@ -1735,7 +1735,7 @@ KT_V18_REPORTTEXT = r"""/** V18: formata o resultado da execucao de um script .j
 private fun aeScriptReportText(rep:JSONObject):String{
     val b=StringBuilder()
     if(rep.optBoolean("ok",false))b.append("Script \""+rep.optString("name")+"\" rodou sem erro.\n")
-    else{val e=rep.optJSONObject("error");b.append("Erro no script \""+rep.optString("name")+"\"");if(e!=null){if(e.optInt("line",0)>0)b.append(" (linha "+e.optInt("line")+")");b.append(": "+e.optString("message"));}b.append("\n")}
+    else{val e=rep.optJSONObject("error");b.append("Erro no script \""+rep.optString("name")+"\"");if(e!=null){if(e.optInt("line",0)>0)b.append(" (linha "+e.optInt("line")+")");b.append(": "+e.optString("message"));} ;b.append("\n")}
     rep.optJSONArray("output")?.let{arr->if(arr.length()>0){b.append("\nSaída:\n");(0 until arr.length()).forEach{i->b.append(arr.optString(i)+"\n")}}}
     rep.optJSONArray("warnings")?.let{arr->if(arr.length()>0){b.append("\nAvisos:\n");(0 until arr.length()).forEach{i->b.append("• "+arr.optString(i)+"\n")}}}
     rep.optJSONArray("alerts")?.let{arr->if(arr.length()>0){b.append("\nAlertas:\n");(0 until arr.length()).forEach{i->b.append("• "+arr.optString(i)+"\n")}}}
