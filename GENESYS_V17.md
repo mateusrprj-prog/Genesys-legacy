@@ -15,6 +15,71 @@ O que **foi verificado por execução** pelo implementador (ver `work/TEST_LOG.m
 - `node --check` OK em `ae-aep.js`, `genesys-native-api.js` pós-V17 e no `genesys-export.jsx` (como JS); balanço Kotlin 0/0/0; guardas, marcadores V6–V16 preservados e ausências 0, todos verificados por leitura sobre a saída.
 - O que ficou pendente: cadeia fresca, validação contra **.aep reais** do WIZE (só existem os sintéticos) e contra o **After Effects real** rodando o `genesys-export.jsx` (o script foi escrito a partir da documentação do ExtendScript e o FORMATO do JSON foi validado; o .jsx em si nunca rodou num AE), e o build no GitHub Actions (só após aprovação do WIZE no final de todas as versões).
 
+## §0.1. Correção do build (08/12/2026) — erros da V17 no relink de .aep
+
+**O build das V14–V20 falhou por causa desta versão.** A correção nº 1
+(2 caracteres na V18) funcionou — os erros das linhas 954/667 sumiram —
+mas a run nº 35 (head `04e56d0e`, 08/12/2026 ~08:20 -03) falhou de novo
+no mesmo passo, task `:app:compileDebugKotlin` FAILED, com **9 erros
+novos, todos no `NativeWorkspace.kt` gerado, linhas 285–307 (numeração
+pós-V20), todos no código de relink/unzip de .aep desta versão.**
+
+**Defeito 1 — funções chamadas antes de serem declaradas.** O fragmento
+`KT_V17_PICKERS` declarava os pickers (`aepPicker`, `aepRelinkPicker`)
+ANTES das 4 funções auxiliares que eles chamam (`dropRelinked`,
+`uploadRelinkBytes`, `relinkZipMedia`, `unzipAep`). Em Kotlin, uma
+função local só é visível **a partir do ponto da declaração** — chamar
+antes dá `Unresolved reference`, mesmo a função existindo no arquivo.
+Isso explica 8 dos 9 erros: `unzipAep` (285:64), `relinkZipMedia`
+(293:38), `uploadRelinkBytes` (307:17), e as cascatas `Cannot infer
+type` (285:36, 285:63 — o tipo de `unzipped` não pode ser inferido sem
+o `unzipAep`), `Function invocation 'first()' expected` (285:99) e
+`Unresolved reference 'second'` (285:123 — sem o tipo
+`Pair<ByteArray, List<File>>`, `.first`/`.second` não resolvem), e
+`Suspension functions can only be called within coroutine body`
+(307:72 — sem resolver `uploadRelinkBytes`, o lambda final não é
+reconhecido como `suspend`).
+
+**Defeito 2 — `continue` dentro de lambda (linha 303, numeração
+pós-V20).** No `aepRelinkPicker`, o `?:continue` estava DENTRO do
+lambda do `withContext(Dispatchers.IO){...}` — e `continue` não pode
+cruzar a fronteira de uma função/lambda: `'break' or 'continue'
+crosses a function or class boundary` (303:180). **Correção:** o
+`?:continue` saiu do lambda — `val name=withContext(...){...}?:continue`
+— mantendo a mesma semântica (nome nulo → pula para o próximo URI).
+
+**O que mudou:** só `apply-v17.py` (+ cópia byte-idêntica em
+`ci/apply-v17.py`): as 4 funções auxiliares foram movidas para o
+início do fragmento `KT_V17_PICKERS`, antes dos pickers, e o
+`?:continue` foi reposicionado. Nenhuma função foi reescrita, nenhum
+comportamento mudou, nenhum outro overlay foi alterado;
+`ui/index.html` intocado; `fxcat/` não reintroduzido. Os snapshots
+`work/` do Kotlin da V17, V18, V19 e V20 foram regenerados (só o
+bloco movido — 76 linhas de diff) porque derivam da saída da V17.
+
+**Lição registrada:** na verificação da correção nº 1, os 4540
+`unresolved reference` do kotlinc isolado foram descartados em massa
+como "artefato de classpath". Errado em parte: `unzipAep`,
+`relinkZipMedia` e `uploadRelinkBytes` são funções DO PROJETO que
+faltavam (neste caso, que estavam fora de ordem) — e o kotlinc isolado
+as acusava corretamente. Desta vez cada `unresolved reference`
+restante foi classificado um a um (ver `work/TEST_LOG.md` §9): só
+restam símbolos do SDK Android/Compose/coroutines, membros sobre
+receptores de tipo desconhecido (cascata desses) e símbolos do projeto
+definidos em OUTROS arquivos do módulo (`Am`, `GenesysEngineClient`,
+ícones) — todos resolvem no build Gradle. **Os 9 erros acima estão
+todos com 0 ocorrências no kotlinc 2.0.21 sobre o arquivo corrigido.**
+
+**Verificação (detalhes em `work/TEST_LOG.md` §9):** duas cadeias
+frescas (clone, HEAD `04e56d0e`, hash `009f326a`) V6→V20 com a V17
+corrigida — exit 0 nos 15 overlays; `node --check` OK nos 10 JS;
+`prepare_assets` exit 0; `index.html` byte-idêntico; guardas OK (2ª
+execução falha; árvore pré-V16 falha); `work/` reproduzido
+byte-idêntico nas duas cadeias (JS 8/8 + 7/7 + 8/8 + 10/10; Kotlin
+só o bloco movido); balanço Kotlin 0/0/0; kotlinc **2.0.21** com os 9
+erros resolvidos e restantes justificados. Nada subiu ao GitHub
+nesta correção; o upload é trabalho do chat principal.
+
 ## 1. O que a V17 faz
 
 ### 1.1 Importador .aep (parser RIFX local)

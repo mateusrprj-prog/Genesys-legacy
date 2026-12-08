@@ -724,44 +724,6 @@ KT_V17_PICKERS = r"""    // V17: importador de projeto .aep / JSON do genesys-ex
     // max. 4 MB — o .aep em si e pequeno; a midia vai pelo relink). O .zip com
     // .aep + midia e descompactado aqui (cache do app) e cada midia e enviada
     // pelo pipeline em blocos (file.begin kind "relink", ate 50 MB por arquivo).
-    val aepPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){ uri:Uri? ->
-        if(uri!=null){run{
-            val resolver=context.contentResolver
-            val name=withContext(Dispatchers.IO){resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}?: "projeto.aep"}
-            val lower=name.lowercase()
-            val isJson=lower.endsWith(".json")
-            val isZip=lower.endsWith(".zip")
-            val bytes=withContext(Dispatchers.IO){resolver.openInputStream(uri)?.use{it.readBytes()}?:error("Não foi possível ler o arquivo")}
-            if(!isZip&&bytes.size>4*1024*1024)error("Arquivo muito grande (máx. 4 MB)")
-            var aepBytes=bytes;var zipMedia=emptyList<java.io.File>()
-            if(isZip){val unzipped=withContext(Dispatchers.IO){unzipAep(bytes)};aepBytes=unzipped.first;zipMedia=unzipped.second;if(aepBytes.size>4*1024*1024)error("O .aep dentro do ZIP é grande demais (máx. 4 MB)")}
-            val b64=withContext(Dispatchers.Default){Base64.encodeToString(aepBytes,Base64.NO_WRAP)}
-            val result=client.rpc(if(isJson)"ae.importAepJson" else "ae.importAep",args("data" to b64,"fileName" to name)) as JSONObject
-            val report=result.optJSONObject("report")?:result
-            aeReport=report
-            val pending=JSONArray();report.optJSONArray("relink")?.let{arr->(0 until arr.length()).forEach{i->val o=arr.optJSONObject(i);if(o!=null&&o.optString("status")=="pending")pending.put(o)}}
-            aepRelink=if(pending.length()==0)null else pending
-            aepZipMedia=zipMedia
-            if(zipMedia.isNotEmpty())relinkZipMedia()
-            refresh()
-            if((aepRelink?.length()?:0)>0)aepRelinkOpen=true
-        }}
-    }
-    val aepRelinkPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){ uris:List<Uri> ->
-        if(uris.isNotEmpty()){run{
-            val resolver=context.contentResolver
-            var missing=0
-            for(uri in uris){
-                val name=withContext(Dispatchers.IO){resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}?:continue}
-                val item=aepRelink?.objects()?.firstOrNull{it.optString("fileName").equals(name,ignoreCase=true)}
-                if(item==null){missing++;continue}
-                val mime=resolver.getType(uri)?:when(name.substringAfterLast('.').lowercase()){"mp4"->"video/mp4";"webm"->"video/webm";"mov"->"video/quicktime";"png"->"image/png";"jpg"->"image/jpeg";"jpeg"->"image/jpeg";"webp"->"image/webp";"mp3"->"audio/mpeg";"wav"->"audio/wav";else->"application/octet-stream"}
-                uploadRelinkBytes(item.optString("layerId"),name,mime){withContext(Dispatchers.IO){resolver.openInputStream(uri)}?:error("Não foi possível ler o arquivo")}
-            }
-            refresh()
-            if(missing>0)message=missing.toString()+" arquivo(s) não casaram com nenhuma camada — o nome do arquivo precisa ser igual ao do .aep."
-        }}
-    }
     fun dropRelinked(layerId:String){val arr=aepRelink?:return;val kept=JSONArray();(0 until arr.length()).forEach{i->val o=arr.optJSONObject(i);if(o!=null&&o.optString("layerId")!=layerId)kept.put(o)};aepRelink=if(kept.length()==0)null else kept}
     suspend fun uploadRelinkBytes(layerId:String,name:String,mime:String,read:suspend ()->java.io.InputStream){
         client.rpc("file.begin",args("kind" to "relink","layerId" to layerId,"name" to name,"mime" to mime))
@@ -800,6 +762,44 @@ KT_V17_PICKERS = r"""    // V17: importador de projeto .aep / JSON do genesys-ex
             }
         }
         return (aep?:error("Nenhum .aep dentro do ZIP")) to media
+    }
+    val aepPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){ uri:Uri? ->
+        if(uri!=null){run{
+            val resolver=context.contentResolver
+            val name=withContext(Dispatchers.IO){resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}?: "projeto.aep"}
+            val lower=name.lowercase()
+            val isJson=lower.endsWith(".json")
+            val isZip=lower.endsWith(".zip")
+            val bytes=withContext(Dispatchers.IO){resolver.openInputStream(uri)?.use{it.readBytes()}?:error("Não foi possível ler o arquivo")}
+            if(!isZip&&bytes.size>4*1024*1024)error("Arquivo muito grande (máx. 4 MB)")
+            var aepBytes=bytes;var zipMedia=emptyList<java.io.File>()
+            if(isZip){val unzipped=withContext(Dispatchers.IO){unzipAep(bytes)};aepBytes=unzipped.first;zipMedia=unzipped.second;if(aepBytes.size>4*1024*1024)error("O .aep dentro do ZIP é grande demais (máx. 4 MB)")}
+            val b64=withContext(Dispatchers.Default){Base64.encodeToString(aepBytes,Base64.NO_WRAP)}
+            val result=client.rpc(if(isJson)"ae.importAepJson" else "ae.importAep",args("data" to b64,"fileName" to name)) as JSONObject
+            val report=result.optJSONObject("report")?:result
+            aeReport=report
+            val pending=JSONArray();report.optJSONArray("relink")?.let{arr->(0 until arr.length()).forEach{i->val o=arr.optJSONObject(i);if(o!=null&&o.optString("status")=="pending")pending.put(o)}}
+            aepRelink=if(pending.length()==0)null else pending
+            aepZipMedia=zipMedia
+            if(zipMedia.isNotEmpty())relinkZipMedia()
+            refresh()
+            if((aepRelink?.length()?:0)>0)aepRelinkOpen=true
+        }}
+    }
+    val aepRelinkPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){ uris:List<Uri> ->
+        if(uris.isNotEmpty()){run{
+            val resolver=context.contentResolver
+            var missing=0
+            for(uri in uris){
+                val name=withContext(Dispatchers.IO){resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{if(it.moveToFirst())it.getString(0) else null}}?:continue
+                val item=aepRelink?.objects()?.firstOrNull{it.optString("fileName").equals(name,ignoreCase=true)}
+                if(item==null){missing++;continue}
+                val mime=resolver.getType(uri)?:when(name.substringAfterLast('.').lowercase()){"mp4"->"video/mp4";"webm"->"video/webm";"mov"->"video/quicktime";"png"->"image/png";"jpg"->"image/jpeg";"jpeg"->"image/jpeg";"webp"->"image/webp";"mp3"->"audio/mpeg";"wav"->"audio/wav";else->"application/octet-stream"}
+                uploadRelinkBytes(item.optString("layerId"),name,mime){withContext(Dispatchers.IO){resolver.openInputStream(uri)}?:error("Não foi possível ler o arquivo")}
+            }
+            refresh()
+            if(missing>0)message=missing.toString()+" arquivo(s) não casaram com nenhuma camada — o nome do arquivo precisa ser igual ao do .aep."
+        }}
     }
     fun pickAep(){if(busy||!ready)return;aepPicker.launch(arrayOf("*/*"))}
 """
