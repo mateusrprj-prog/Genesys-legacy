@@ -2,7 +2,7 @@ name: Genesys Android build and validation
 on:
   push:
     branches: [main]
-    paths: ['genesys-build.zip', '.github/workflows/android.yml', 'ci/fonts/**', 'ci/apply-v6.py', 'ci/apply-v7.py', 'ci/apply-v8.py', 'ci/apply-v9.py', 'ci/apply-v10.py', 'ci/apply-v11.py', 'ci/apply-v12.py', 'ci/apply-v13.py']
+    paths: ['genesys-build.zip', '.github/workflows/android.yml', 'ci/fonts/**', 'ci/apply-v6.py', 'ci/apply-v7.py', 'ci/apply-v8.py', 'ci/apply-v9.py', 'ci/apply-v10.py', 'ci/apply-v11.py', 'ci/apply-v12.py', 'ci/apply-v13.py', 'ci/apply-v14.py', 'ci/apply-v15.py', 'ci/apply-v16.py', 'ci/apply-v17.py', 'ci/apply-v18.py', 'ci/apply-v19.py', 'ci/apply-v20.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -88,6 +88,81 @@ jobs:
         with:
           name: Genesys-V13-source
           path: genesys-build-v13.zip
+          if-no-files-found: error
+      - name: Apply Genesys V14 AE color overlay
+        run: |
+          python3 ci/apply-v14.py source
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v14.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V14-source
+          path: genesys-build-v14.zip
+          if-no-files-found: error
+      - name: Apply Genesys V15 AE blur/distort overlay
+        run: |
+          python3 ci/apply-v15.py source
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v15.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V15-source
+          path: genesys-build-v15.zip
+          if-no-files-found: error
+      - name: Apply Genesys V16 AE PiPL/ffx overlay
+        run: |
+          python3 ci/apply-v16.py source
+          node --check source/ui/ae-import.js
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v16.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V16-source
+          path: genesys-build-v16.zip
+          if-no-files-found: error
+      - name: Apply Genesys V17 AE aep/json overlay
+        run: |
+          python3 ci/apply-v17.py source
+          node --check source/ui/ae-aep.js
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v17.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V17-source
+          path: genesys-build-v17.zip
+          if-no-files-found: error
+      - name: Apply Genesys V18 AE scripts overlay
+        run: |
+          python3 ci/apply-v18.py source
+          node --check source/ui/ae-script.js
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v18.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V18-source
+          path: genesys-build-v18.zip
+          if-no-files-found: error
+      - name: Apply Genesys V19 CEP panel overlay
+        run: |
+          python3 ci/apply-v19.py source
+          node --check source/ui/ae-extensions.js
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v19.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V19-source
+          path: genesys-build-v19.zip
+          if-no-files-found: error
+      - name: Apply Genesys V20 AE hard parts overlay
+        run: |
+          python3 ci/apply-v20.py source
+          node --check source/ui/ae-expressions.js
+          node --check source/ui/genesys-native-api.js
+          (cd source && zip -qr ../genesys-build-v20.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Genesys-V20-source
+          path: genesys-build-v20.zip
           if-no-files-found: error
       - name: Bundle verified offline font
         run: |
